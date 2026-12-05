@@ -4,8 +4,27 @@
 
 - name: BIND | Verify managed zones after reconverge
   hosts: all
-  gather_facts: false
+  gather_facts: true
+  gather_subset:
+    - '!all'
+    - '!min'
+    - distribution
   tasks:
+    - name: Verify Fedora BIND service
+      when: ansible_facts.distribution == 'Fedora'
+      block:
+        - name: Gather service state
+          ansible.builtin.service_facts:
+
+        - name: Verify named is running and enabled
+          ansible.builtin.assert:
+            that:
+              - "'named.service' in ansible_facts.services"
+              - ansible_facts.services['named.service'].state == 'running'
+              - ansible_facts.services['named.service'].status == 'enabled'
+            fail_msg: Fedora must run and enable named.service.
+            quiet: true
+
     - name: BIND | Query managed records
       ansible.builtin.command:
         argv:

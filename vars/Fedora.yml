@@ -10,4 +10,4 @@ __bind_packages:
   - "dns-root-data"
 
 # Service name for bind
-__bind_service_name: "bind"
+__bind_service_name: "named"
