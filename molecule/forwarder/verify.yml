@@ -2,11 +2,11 @@
 # role: bind
 # file: molecule/forwarder/verify.yml
 
-- name: "BIND | Verify forwarder"
+- name: "Verify forwarder"
   hosts: all
   gather_facts: false
   tasks:
-    - name: "BIND | Resolve valid domain through caching resolver"
+    - name: "Resolve valid domain through caching resolver"
       ansible.builtin.command:
         argv:
           - dig
@@ -25,7 +25,7 @@
       retries: 10
       delay: 2
 
-    - name: "BIND | Resolve DNSBL blocked domain through caching resolver"
+    - name: "Resolve DNSBL blocked domain through caching resolver"
       ansible.builtin.command:
         argv:
           - dig

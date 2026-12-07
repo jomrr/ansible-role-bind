@@ -2,11 +2,11 @@
 # role: bind
 # file: molecule/multi/verify.yml
 
-- name: "BIND | Verify primary and secondary"
+- name: "Verify primary and secondary"
   hosts: bind_multi_primary
   gather_facts: false
   tasks:
-    - name: "BIND | Wait for initial zone transfer"
+    - name: "Wait for initial zone transfer"
       ansible.builtin.command:
         argv:
           - dig
@@ -23,7 +23,7 @@
       retries: 30
       delay: 2
 
-    - name: "BIND | Submit DDNS update on primary"
+    - name: "Submit DDNS update on primary"
       community.general.nsupdate:
         server: 127.0.0.1
         key_name: ddns
@@ -37,7 +37,7 @@
         state: present
       no_log: true
 
-    - name: "BIND | Verify DDNS update on secondary"
+    - name: "Verify DDNS update on secondary"
       ansible.builtin.command:
         argv:
           - dig

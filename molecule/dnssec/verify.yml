@@ -2,11 +2,11 @@
 # role: bind
 # file: molecule/dnssec/verify.yml
 
-- name: "BIND | Verify DNSSEC"
+- name: "Verify DNSSEC"
   hosts: all
   gather_facts: false
   tasks:
-    - name: "BIND | Validate DNSSEC signed domain through recursive resolver"
+    - name: "Validate DNSSEC signed domain through recursive resolver"
       ansible.builtin.command:
         argv:
           - dig
@@ -23,7 +23,7 @@
       retries: 10
       delay: 2
 
-    - name: "BIND | Reject DNSSEC failed domain through recursive resolver"
+    - name: "Reject DNSSEC failed domain through recursive resolver"
       ansible.builtin.command:
         argv:
           - dig

@@ -2,10 +2,10 @@
 # role: bind
 # file: tasks/main.yml
 
-- name: "BIND | Set os_family variables"
+- name: "Set os_family variables"
   ansible.builtin.include_vars: "{{ ansible_facts.os_family }}.yml"
 
-- name: "BIND | Set distribution variables"
+- name: "Set distribution variables"
   ansible.builtin.include_vars: "{{ __bind_platform_file }}"
   vars:
     __bind_platform_files:
@@ -20,74 +20,63 @@
     loop_var: __bind_platform_file
     label: "{{ __bind_platform_file }}"
 
-- name: "BIND | Validate declarations"
+- name: "Validate declarations"
   ansible.builtin.import_tasks: "assert_pre.yml"
 
-- name: "BIND | Set internal facts"
-  ansible.builtin.import_tasks: "facts.yml"
+- name: Resolve zone file targets
+  ansible.builtin.set_fact:
+    __bind_effective_zones: "{{ bind_zones | bind_resolve_zone_targets(__bind_zone_targets) }}"
 
-- name: "BIND | Validate effective declarations"
+- name: "Validate effective declarations"
   ansible.builtin.import_tasks: "assert.yml"
 
-- name: "BIND | Install packages"
+- name: "Install packages"
   become: true
   become_user: root
   ansible.builtin.package:
     name: "{{ __bind_packages }}"
     state: present
 
-- name: "BIND | Generate TSIG key files"
+- name: Read static zone files
   become: true
   become_user: root
-  ansible.builtin.template:
-    src: "tsig.j2"
-    dest: "{{ __bind_tsig_key_dir }}/{{ __bind_tsig_key.name }}.key"
-    owner: root
-    group: "{{ __bind_group }}"
-    mode: "0640"
-    backup: true
-    validate: "{{ __bind_checkconf_command }}"
-  loop: "{{ bind_tsig_keys }}"
-  loop_control:
-    loop_var: __bind_tsig_key
-    label: "{{ __bind_tsig_key.name }}"
+  jomrr.general.slurp_files:
+    paths: "{{ __bind_static_zones | map(attribute='file_path') }}"
+    skip_missing: true
+  register: __bind_existing_zones
+  when: __bind_static_zones | length > 0
+
+- name: Configure static zone files
+  become: true
+  become_user: root
+  jomrr.general.write_files:
+    files: "{{ lookup('ansible.builtin.template', '_zone_files.j2', template_vars={'zones': __bind_static_zones}) }}"
+  when: __bind_static_zones | length > 0
+  notify: restart
+
+- name: Bootstrap dynamic zone files
+  become: true
+  become_user: root
+  jomrr.general.write_files:
+    files: "{{ lookup('ansible.builtin.template', '_zone_files.j2', template_vars={'zones': __bind_dynamic_zones}) }}"
+  when: __bind_dynamic_zones | length > 0
+  notify: restart
+
+- name: Generate TSIG key files
+  become: true
+  become_user: root
+  jomrr.general.write_files:
+    files: "{{ lookup('ansible.builtin.template', '_tsig_files.j2') }}"
+  when: bind_tsig_keys | length > 0
   no_log: true
+  diff: false
   notify: restart
 
-- name: "BIND | Configure static zone files"
-  ansible.builtin.include_tasks: "zone.yml"
-  loop: >-
-    {{ __bind_effective_zones | selectattr('target_class', 'defined') |
-       selectattr('target_class', 'equalto', 'static') | rejectattr('source', 'defined') | list }}
-  loop_control:
-    loop_var: __bind_zone
-    label: "{{ __bind_zone.name }}"
-
-- name: "BIND | Bootstrap dynamic zone files"
-  become: true
-  become_user: root
-  ansible.builtin.template:
-    src: "zone.j2"
-    dest: "{{ __bind_zone.file_path }}"
-    owner: "{{ __bind_zone_targets[__bind_zone.target_class].owner }}"
-    group: "{{ __bind_zone_targets[__bind_zone.target_class].group }}"
-    mode: "{{ __bind_zone_targets[__bind_zone.target_class].mode }}"
-    force: false
-    backup: true
-    validate: "{{ __bind_checkzone_command }} {{ __bind_zone.name }} %s"
-  vars:
-    __bind_zone_serial: "1"
-  loop: "{{ __bind_effective_zones | selectattr('target_class', 'defined') | selectattr('target_class', 'equalto', 'dynamic') | list }}"
-  loop_control:
-    loop_var: __bind_zone
-    label: "{{ __bind_zone.name }}"
-  notify: restart
-
-- name: "BIND | Import source zone files"
+- name: "Import source zone files"
   ansible.builtin.include_tasks: "source.yml"
   when: __bind_effective_zones | selectattr('source', 'defined') | list | length > 0
 
-- name: "BIND | Generate main configuration file"
+- name: "Generate main configuration file"
   become: true
   become_user: root
   ansible.builtin.template:
@@ -100,10 +89,10 @@
     validate: "{{ __bind_checkconf_command }}"
   notify: restart
 
-- name: "BIND | Apply configuration changes"
+- name: "Apply configuration changes"
   ansible.builtin.meta: flush_handlers
 
-- name: "BIND | Enable and start service"
+- name: "Enable and start service"
   become: true
   become_user: root
   ansible.builtin.systemd_service:
@@ -111,7 +100,7 @@
     state: started
     enabled: true
 
-- name: "BIND | Reload changed source zones"
+- name: "Reload changed source zones"
   become: true
   become_user: root
   ansible.builtin.command:

@@ -1,0 +1,25 @@
+{%- set files = [] -%}
+{%- for zone in zones -%}
+  {%- set __bind_zone = zone -%}
+  {%- set template_destpath = zone.file_path -%}
+  {%- set static = zone.target_class == 'static' -%}
+  {%- set target = __bind_zone_targets[zone.target_class] -%}
+  {%- set existing = static and zone.file_path in __bind_existing_zones.content -%}
+  {%- set serial = ansible_facts.date_time.epoch if static else 1 -%}
+  {%- if existing -%}
+    {%- set previous = __bind_existing_zones.content[zone.file_path] -%}
+    {%- set marker = previous | b64decode | regex_findall(__bind_zone_serial_regexp) | first
+                     | mandatory('Zone ' ~ zone.name ~ ': no SOA serial marker in ' ~ zone.file_path) -%}
+    {%- set serial = marker[1] -%}
+  {%- endif -%}
+  {%- set __bind_zone_serial = serial -%}
+  {%- set content -%}{% include 'zone.j2' %}{%- endset -%}
+  {%- if existing and content | b64encode != previous -%}
+    {%- set __bind_zone_serial = [serial | int + 1, ansible_facts.date_time.epoch | int] | max -%}
+    {%- set content -%}{% include 'zone.j2' %}{%- endset -%}
+  {%- endif -%}
+  {%- set _ = files.append(dict(path=zone.file_path, content=content | b64encode, owner=target.owner, group=target.group,
+                                mode=target.mode, backup=true, force=static, diff=true,
+                                validate=__bind_checkzone_command ~ ' ' ~ zone.name ~ ' %s')) -%}
+{%- endfor -%}
+{{- files -}}

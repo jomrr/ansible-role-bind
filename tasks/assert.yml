@@ -2,7 +2,7 @@
 # role: bind
 # file: tasks/assert.yml
 
-- name: "BIND | Validate unique effective zone file paths"
+- name: "assert | Validate unique effective zone file paths"
   ansible.builtin.assert:
     that:
       - >-

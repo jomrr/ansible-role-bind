@@ -2,11 +2,11 @@
 # role: bind
 # file: molecule/rpz/verify.yml
 
-- name: BIND | Verify response policy zones
+- name: Verify response policy zones
   hosts: all
   gather_facts: false
   tasks:
-    - name: BIND | Wait for source zone serial
+    - name: Wait for source zone serial
       ansible.builtin.command:
         argv: [dig, "@127.0.0.1", feed.rpz.example.com, SOA, +short, +tries=1, +time=2]
       register: __bind_rpz_soa
@@ -15,7 +15,7 @@
       retries: 30
       delay: 1
 
-    - name: BIND | Verify allowlist and updated feed
+    - name: Verify allowlist and updated feed
       ansible.builtin.command:
         argv: [dig, "@127.0.0.1", "{{ __bind_rpz_query.name }}", A, +short, +tries=1, +time=2]
       loop:

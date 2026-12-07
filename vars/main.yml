@@ -86,16 +86,15 @@ __bind_options:
   - name: "version"
     value: "none"
 
+# Only local primary zones have role-managed file content.
+__bind_static_zones: >-
+  {{ __bind_effective_zones | selectattr('target_class', 'defined') | selectattr('target_class', 'eq', 'static')
+     | rejectattr('source', 'defined') | list }}
+__bind_dynamic_zones: >-
+  {{ __bind_effective_zones | selectattr('target_class', 'defined') | selectattr('target_class', 'eq', 'dynamic') | list }}
+
 # Native SOA serial marker used by managed zone files.
 __bind_zone_serial_regexp: '(?m)^([ \t]*)([0-9]+)([ \t]*;[ \t]*[Ss]erial[ \t]*)$'
 
 # Native local control command for per-zone activation.
 __bind_rndc_command: rndc
-
-# Internal mapping from zone type and dynamic flag to the platform target class.
-__bind_zone_target_classes:
-  primary:
-    false: "static"
-    true: "dynamic"
-  secondary:
-    false: "secondary"

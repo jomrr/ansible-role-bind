@@ -2,7 +2,7 @@
 # role: bind
 # file: tasks/source_validate.yml
 
-- name: "BIND | Inspect downloaded source zone"
+- name: "source_validate | Inspect downloaded source zone"
   ansible.builtin.stat:
     path: "{{ __bind_source_download.path }}/{{ __bind_zone.file }}"
     get_mime: false
@@ -11,7 +11,7 @@
   become: false
   register: __bind_source_candidate
 
-- name: "BIND | Inspect installed source zone"
+- name: "source_validate | Inspect installed source zone"
   become: true
   become_user: root
   ansible.builtin.stat:
@@ -20,10 +20,10 @@
     get_attributes: false
   register: __bind_source_existing
 
-- name: "BIND | Check changed source zone"
+- name: "source_validate | Check changed source zone"
   when: __bind_source_candidate.stat.checksum != __bind_source_existing.stat.checksum | default('')
   block:
-    - name: "BIND | Stage source zone candidate"
+    - name: "source_validate | Stage source zone candidate"
       become: true
       become_user: root
       ansible.builtin.copy:
@@ -35,7 +35,7 @@
       diff: false
       changed_when: false
 
-    - name: "BIND | Read source master file directives"
+    - name: "source_validate | Read source master file directives"
       become: true
       become_user: root
       ansible.builtin.shell:
@@ -50,7 +50,7 @@
       changed_when: false
       failed_when: __bind_source_directives.rc not in [0, 1]
 
-    - name: "BIND | Reject unsafe source master file directives"
+    - name: "source_validate | Reject unsafe source master file directives"
       ansible.builtin.assert:
         that:
           - >-
@@ -61,7 +61,7 @@
           Only complete $TTL and $ORIGIN tokens without whitespace or parentheses prefixes are allowed.
         quiet: true
 
-    - name: "BIND | Validate source zone candidate"
+    - name: "source_validate | Validate source zone candidate"
       become: true
       become_user: root
       ansible.builtin.command:
@@ -74,7 +74,7 @@
       register: __bind_source_candidate_check
       changed_when: false
 
-    - name: "BIND | Read installed source zone serial"
+    - name: "source_validate | Read installed source zone serial"
       become: true
       become_user: root
       ansible.builtin.command:
@@ -88,7 +88,7 @@
       changed_when: false
       when: __bind_source_existing.stat.exists
 
-    - name: "BIND | Require a newer source zone serial"
+    - name: "source_validate | Require a newer source zone serial"
       ansible.builtin.assert:
         that:
           - >-

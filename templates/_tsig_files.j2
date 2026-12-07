@@ -1,0 +1,8 @@
+{%- set files = [] -%}
+{%- for key in bind_tsig_keys -%}
+  {%- set path = __bind_tsig_key_dir ~ '/' ~ key.name ~ '.key' -%}
+  {%- set content = lookup('ansible.builtin.template', 'tsig.j2', template_vars={'__bind_tsig_key': key, 'template_destpath': path}) -%}
+  {%- set _ = files.append(dict(path=path, content=content | b64encode, owner='root', group=__bind_group,
+                                mode='0640', backup=true, diff=false, validate=__bind_checkconf_command)) -%}
+{%- endfor -%}
+{{- files -}}

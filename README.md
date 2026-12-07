@@ -40,6 +40,8 @@ changes.
 
 ## Requirements
 
+- Install `jomrr.general >= 1.5.0` for batch reads and writes of zone files and
+  TSIG keys.
 - Target hosts need platform repositories that provide ISC BIND packages.
 - Source zones require controller-side HTTPS access and a working local RNDC
   control channel on the primary.
@@ -52,6 +54,8 @@ collections:
     version: '>=12.0.0'
   - name: ansible.posix
     version: '>=2.0.0'
+  - name: jomrr.general
+    version: '>=1.5.0'
 ```
 
 ## Role Variables
@@ -368,7 +372,7 @@ BIND.
 
 ### Handlers
 
-- BIND | Restart service
+- Restart service
 
 ## Security Notes
 
@@ -388,8 +392,9 @@ BIND.
 
 - Debian and Ubuntu use one managed named.conf; named.conf.options and
   named.conf.local are no longer included automatically.
-- Existing static zone serials are read with named-checkzone; changed templates
-  advance the serial to max(previous + 1, gathered Unix timestamp).
+- An existing managed static zone must contain its numeric SOA serial on a line
+  marked `; serial`. Only changed zone content advances the serial to
+  max(previous + 1, gathered Unix timestamp).
 - Internal defaults, platform defaults, and `bind_options` are merged with
   precedence internal, platform, then user.
 - Same-name option entries are deduplicated; the first occurrence keeps the

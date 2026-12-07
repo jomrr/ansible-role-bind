@@ -1,0 +1,56 @@
+{%- set errors = [] -%}
+{%- set keys = {} -%}
+{%- for name in bind_tsig_keys | map(attribute='name') -%}
+  {%- if name is not match('^[A-Za-z0-9_.-]+\\Z') -%}
+    {%- set _ = errors.append('TSIG key ' ~ name ~ ': invalid key name') -%}
+  {%- endif -%}
+  {%- if name | lower in keys -%}
+    {%- set _ = errors.append('TSIG key ' ~ name ~ ': duplicate key name') -%}
+  {%- endif -%}
+  {%- set _ = keys.update({name | lower: true}) -%}
+{%- endfor -%}
+
+{%- set references = {} -%}
+{%- for zone in bind_zones -%}
+  {%- set prefix = 'Zone ' ~ zone.name ~ ': ' -%}
+  {%- set primary = zone.type == 'primary' -%}
+  {%- set dynamic = zone.dynamic | default(false) | bool -%}
+  {%- if zone.type in ['primary', 'secondary'] -%}
+    {%- if zone.name is not match('^\\S+\\Z') or zone.file | default('') is not match('^[^/\\s]+\\Z') or zone.file in ['.', '..'] -%}
+      {%- set _ = errors.append(prefix ~ 'invalid zone name or filename (no paths or whitespace)') -%}
+    {%- endif -%}
+    {%- set _ = references.update({zone.name: references.get(zone.name, 0) + 1}) -%}
+  {%- endif -%}
+  {%- if dynamic and not primary -%}
+    {%- set _ = errors.append(prefix ~ 'only primary zones may be dynamic') -%}
+  {%- endif -%}
+  {%- if zone.allow_update is defined or zone.update_policy is defined or zone.inline_signing | default(false) | bool -%}
+    {%- if not (primary and dynamic) -%}
+      {%- set _ = errors.append(prefix ~ 'update_policy, allow_update and inline_signing require a dynamic primary') -%}
+    {%- endif -%}
+  {%- endif -%}
+  {%- if primary and zone.source is undefined and (zone.primary is undefined or zone.email is undefined or not zone.ns_records | default([])) -%}
+    {%- set _ = errors.append(prefix ~ 'primary zones require primary, email and ns_records') -%}
+  {%- endif -%}
+  {%- if zone.ns_records is defined and not primary -%}
+    {%- set _ = errors.append(prefix ~ 'ns_records require a primary zone') -%}
+  {%- endif -%}
+  {%- if zone.records is defined and (not primary or dynamic) -%}
+    {%- set _ = errors.append(prefix ~ 'records require a static primary zone') -%}
+  {%- endif -%}
+  {%- if zone.source is defined -%}
+    {%- set url = zone.source.url | ansible.builtin.urlsplit -%}
+    {%- if not primary or url.scheme != 'https' or not url.hostname or zone.source.timeout | default(30) <= 0 -%}
+      {%- set _ = errors.append(prefix ~ 'source requires a primary zone, an HTTPS URL and a positive timeout') -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- for policy in bind_response_policy.zones | default([]) -%}
+  {%- if references.get(policy.name) != 1 -%}
+    {%- set _ = errors.append('Response policy ' ~ policy.name ~ ': expected exactly one primary or secondary zone') -%}
+  {%- endif -%}
+  {%- if policy.cname is defined and policy.policy | default('given') != 'cname' -%}
+    {%- set _ = errors.append('Response policy ' ~ policy.name ~ ': cname is only valid with policy: cname') -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- errors -}}

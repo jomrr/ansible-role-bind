@@ -2,14 +2,14 @@
 # role: bind
 # file: molecule/rpz/side_effect.yml
 
-- name: BIND | Verify initial feed and capture service state
+- name: Verify initial feed and capture service state
   hosts: all
   gather_facts: true
   tasks:
-    - name: BIND | Load platform paths for verification
+    - name: Load platform paths for verification
       ansible.builtin.include_vars: "{{ playbook_dir }}/../../vars/{{ ansible_facts.os_family }}.yml"
 
-    - name: BIND | Load distribution overrides for verification
+    - name: Load distribution overrides for verification
       ansible.builtin.include_vars: "{{ __bind_platform_file }}"
       vars:
         __bind_platform_files:
@@ -24,7 +24,7 @@
         loop_var: __bind_platform_file
         label: "{{ __bind_platform_file }}"
 
-    - name: BIND | Verify initial feed blocks the test domain
+    - name: Verify initial feed blocks the test domain
       ansible.builtin.command:
         argv: [dig, "@127.0.0.1", blocked.example.test, A, +tries=1, +time=2]
       register: __bind_rpz_blocked
@@ -33,48 +33,48 @@
       retries: 20
       delay: 1
 
-    - name: BIND | Read initial BIND process
+    - name: Read initial BIND process
       ansible.builtin.command:
         argv: [systemctl, show, --property=MainPID, --value, "{{ __bind_service_name }}"]
       register: __bind_rpz_initial_pid
       changed_when: false
 
-    - name: BIND | Read initial unrelated zone serial
+    - name: Read initial unrelated zone serial
       ansible.builtin.command:
         argv: [dig, "@127.0.0.1", local.rpz.example.com, SOA, +short]
       register: __bind_rpz_initial_local_soa
       changed_when: false
 
-- name: BIND | Exercise source update and rejection
+- name: Exercise source update and rejection
   hosts: bind_rpz_primary
   gather_facts: true
   tasks:
-    - name: BIND | Load source zone platform path
+    - name: Load source zone platform path
       ansible.builtin.include_vars: "{{ playbook_dir }}/../../vars/{{ ansible_facts.os_family }}.yml"
 
-    - name: BIND | Restrict installed source permissions
+    - name: Restrict installed source permissions
       become: true
       become_user: root
       ansible.builtin.file:
         path: "{{ __bind_zone_targets.static.path }}/db.feed.rpz.example.com"
         mode: "0600"
 
-    - name: BIND | Restore permissions with unchanged source contents
+    - name: Restore permissions with unchanged source contents
       ansible.builtin.include_role:
         name: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"
 
-    - name: BIND | Read installed feed before check mode
+    - name: Read installed feed before check mode
       ansible.builtin.stat:
         path: "{{ __bind_zone_targets.static.path }}/db.feed.rpz.example.com"
       register: __bind_rpz_before_check
 
-    - name: BIND | Verify source permissions were restored
+    - name: Verify source permissions were restored
       ansible.builtin.assert:
         that:
           - __bind_rpz_before_check.stat.mode == __bind_zone_targets.static.mode
         quiet: true
 
-    - name: BIND | Publish updated feed on controller
+    - name: Publish updated feed on controller
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/files/feed-v2.zone"
         dest: "{{ bind_rpz_fixture_dir }}/feed.zone"
@@ -82,7 +82,7 @@
       delegate_to: localhost
       become: false
 
-    - name: BIND | Preview changed source without installation
+    - name: Preview changed source without installation
       ansible.builtin.command:
         argv:
           - "{{ ansible_playbook_python | dirname }}/ansible-playbook"
@@ -97,33 +97,33 @@
       register: __bind_rpz_check
       changed_when: false
 
-    - name: BIND | Verify check mode predicts the source update
+    - name: Verify check mode predicts the source update
       ansible.builtin.assert:
         that:
           - __bind_rpz_check.stdout is search('changed=[1-9]')
         quiet: true
 
-    - name: BIND | Read installed feed after check mode
+    - name: Read installed feed after check mode
       ansible.builtin.stat:
         path: "{{ __bind_zone_targets.static.path }}/db.feed.rpz.example.com"
       register: __bind_rpz_after_check
 
-    - name: BIND | Verify check mode left installed source unchanged
+    - name: Verify check mode left installed source unchanged
       ansible.builtin.assert:
         that:
           - __bind_rpz_before_check.stat.checksum == __bind_rpz_after_check.stat.checksum
         quiet: true
 
-    - name: BIND | Install and activate updated source
+    - name: Install and activate updated source
       ansible.builtin.include_role:
         name: "{{ lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') }}"
 
-    - name: BIND | Read installed feed before rejection cases
+    - name: Read installed feed before rejection cases
       ansible.builtin.stat:
         path: "{{ __bind_zone_targets.static.path }}/db.feed.rpz.example.com"
       register: __bind_rpz_before_rejection
 
-    - name: BIND | Exercise rejected source candidates
+    - name: Exercise rejected source candidates
       ansible.builtin.include_tasks: tasks/reject.yml
       loop:
         - name: parenthesized continuation
@@ -154,7 +154,7 @@
         loop_var: __bind_rpz_rejection
         label: "{{ __bind_rpz_rejection.name }}"
 
-    - name: BIND | Restore valid HTTPS feed
+    - name: Restore valid HTTPS feed
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/files/feed-v2.zone"
         dest: "{{ bind_rpz_fixture_dir }}/feed.zone"
@@ -162,23 +162,23 @@
       delegate_to: localhost
       become: false
 
-- name: BIND | Verify feed update did not restart BIND or rewrite unrelated zones
+- name: Verify feed update did not restart BIND or rewrite unrelated zones
   hosts: all
   gather_facts: false
   tasks:
-    - name: BIND | Read BIND process after source update
+    - name: Read BIND process after source update
       ansible.builtin.command:
         argv: [systemctl, show, --property=MainPID, --value, "{{ __bind_service_name }}"]
       register: __bind_rpz_updated_pid
       changed_when: false
 
-    - name: BIND | Read unrelated zone serial after source update
+    - name: Read unrelated zone serial after source update
       ansible.builtin.command:
         argv: [dig, "@127.0.0.1", local.rpz.example.com, SOA, +short]
       register: __bind_rpz_updated_local_soa
       changed_when: false
 
-    - name: BIND | Verify unchanged process and unrelated zone
+    - name: Verify unchanged process and unrelated zone
       ansible.builtin.assert:
         that:
           - __bind_rpz_initial_pid.stdout | int > 0

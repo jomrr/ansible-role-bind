@@ -2,10 +2,10 @@
 # role: bind
 # file: molecule/resources/playbooks/prepare_ddns.yml
 
-- name: BIND | Prepare distribution repositories
+- name: Prepare distribution repositories
   ansible.builtin.import_playbook: prepare.yml
 
-- name: BIND | Prepare DDNS tests
+- name: Prepare DDNS tests
   hosts: all
   gather_facts: true
   vars:
@@ -14,7 +14,7 @@
       RedHat: python3-dns
       Suse: python3-dnspython
   tasks:
-    - name: BIND | Install dnspython for DDNS tests
+    - name: Install dnspython for DDNS tests
       become: true
       become_user: root
       ansible.builtin.package:

@@ -2,11 +2,11 @@
 # role: bind
 # file: molecule/dev/side_effect.yml
 
-- name: BIND | Exercise changes on configured zones
+- name: Exercise changes on configured zones
   hosts: all
   gather_facts: true
   tasks:
-    - name: BIND | Read initial static zone serial
+    - name: Read initial static zone serial
       ansible.builtin.command:
         argv:
           - dig
@@ -19,7 +19,7 @@
       register: __bind_test_soa_before
       changed_when: false
 
-    - name: BIND | Add a runtime DDNS record
+    - name: Add a runtime DDNS record
       community.general.nsupdate:
         server: 127.0.0.1
         key_name: dev-ddns
@@ -33,7 +33,7 @@
         state: present
       no_log: true
 
-    - name: BIND | Change the static record and override configuration entries
+    - name: Change the static record and override configuration entries
       ansible.builtin.include_role:
         name: '{{ lookup(''ansible.builtin.env'', ''MOLECULE_PROJECT_DIRECTORY'') }}'
       vars:
@@ -55,14 +55,14 @@
           - name: qname-minimization
             value: ""
 
-    - name: BIND | Read generated configuration
+    - name: Read generated configuration
       become: true
       become_user: root
       ansible.builtin.slurp:
         src: "{{ __bind_conf_file }}"
       register: __bind_test_configuration
 
-    - name: BIND | Verify overrides retain the security baseline
+    - name: Verify overrides retain the security baseline
       ansible.builtin.assert:
         that:
           - >-
@@ -91,7 +91,7 @@
           - __bind_test_configuration.content | b64decode is search('minimal-responses yes;')
         quiet: true
 
-    - name: BIND | Resolve changed static record
+    - name: Resolve changed static record
       ansible.builtin.command:
         argv:
           - dig
@@ -108,7 +108,7 @@
       retries: 10
       delay: 1
 
-    - name: BIND | Read changed static zone serial
+    - name: Read changed static zone serial
       ansible.builtin.command:
         argv:
           - dig
@@ -121,13 +121,13 @@
       register: __bind_test_soa_after
       changed_when: false
 
-    - name: BIND | Verify the static serial advanced
+    - name: Verify the static serial advanced
       ansible.builtin.assert:
         that:
           - __bind_test_soa_after.stdout.split()[2] | int == [(__bind_test_soa_before.stdout.split()[2] | int + 1),
             (ansible_facts.date_time.epoch | int)] | max
         quiet: true
 
-    - name: BIND | Restore the declared static record
+    - name: Restore the declared static record
       ansible.builtin.include_role:
         name: '{{ lookup(''ansible.builtin.env'', ''MOLECULE_PROJECT_DIRECTORY'') }}'
